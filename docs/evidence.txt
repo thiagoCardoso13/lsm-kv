@@ -20,7 +20,7 @@ test wal::tests::batches_roundtrip ... ok
 test wal::tests::cutting_the_file_at_every_byte_yields_a_prefix_of_whole_batches ... ok
 test wal::tests::decode_rejects_garbage ... ok
 
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
 
 
 running 0 tests
@@ -42,32 +42,32 @@ test oversized_keys_are_refused_without_harm ... ok
 test put_get_overwrite_delete ... ok
 test scan_is_ordered_bounded_and_skips_deleted_keys ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
 
 
 running 1 test
 test a_flipped_byte_is_never_returned_as_data ... 2993 flipped bytes, 2993 refused, 0 harmless
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.99s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.59s
 
 
 running 1 test
-test every_failpoint_leaves_a_consistent_store ... 632 crashes over 9 distinct points: {"compact_inputs_removed", "compact_manifest_written", "compact_tables_written", "flush_manifest_written", "flush_old_log_removed", "flush_table_written", "manifest_tmp_written", "wal_append", "wal_synced"}
+test every_failpoint_leaves_a_consistent_store ... 600 crashes over 9 distinct points: {"compact_inputs_removed", "compact_manifest_written", "compact_tables_written", "flush_manifest_written", "flush_old_log_removed", "flush_table_written", "manifest_tmp_written", "wal_append", "wal_synced"}
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.42s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.88s
 
 
 running 1 test
-test random_workloads_agree_with_a_btreemap ... Summary { steps: 40000, reopens: 1594, crashes: 2354, flushes: 1451, compactions: 772, checks: 6041 }
+test random_workloads_agree_with_a_btreemap ... Summary { steps: 40000, reopens: 1600, crashes: 2362, flushes: 1444, compactions: 776, checks: 6058 }
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.70s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.21s
 
 
 running 1 test
 test src/lib.rs - (line 7) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
 

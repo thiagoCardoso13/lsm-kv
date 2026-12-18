@@ -36,9 +36,9 @@ get ─► memtable ─► level 0, newest first ─► one table per deeper lev
 <li><b>Random workloads against a plain map.</b> 5,000 seeded runs of 400 operations
 (seeds starting at 1,000,000, not used while writing the code): puts, deletes, atomic batches, flushes,
 compactions, reopens and crashes, checked against a <code>BTreeMap</code> with
-308,799 full comparisons. <b>0 runs disagreed.</b>
-It crashed the store 119,194 times and reopened it 79,736 times.</li>
-<li><b>A crash at every failpoint.</b> 632 crashes of a fixed workload, one per failpoint hit, over
+308,868 full comparisons. <b>0 runs disagreed.</b>
+It crashed the store 119,293 times and reopened it 79,620 times.</li>
+<li><b>A crash at every failpoint.</b> 600 crashes of a fixed workload, one per failpoint hit, over
 9 distinct points in the log, flush, manifest and compaction code, with the log append torn at four
 different places. After each one the store must hold exactly the state before the interrupted write or exactly the
 state after it, and keep working.</li>
@@ -54,23 +54,22 @@ failpoint <code>manifest_tmp_written</code> was added and the mutation is now ca
 
 <h2>What a bloom filter buys</h2>
 <p>200,000 keys written in scrambled order, then 100,000 lookups of keys that are not there and of keys that are.</p>
-<div class="scroll"><table><tr><th>Bloom filter</th><th>Absent: lookups/s</th><th>Absent: blocks read per lookup</th><th>Present: lookups/s</th><th>Present: blocks read per lookup</th></tr><tr><td>off</td><td>116,122</td><td>1.09</td><td>127,956</td><td>1.01</td></tr><tr><td>10 bits per key</td><td>5,578,658</td><td>0.01</td><td>480,430</td><td>0.25</td></tr></table></div>
+<div class="scroll"><table><tr><th>Bloom filter</th><th>Absent: lookups/s</th><th>Absent: blocks read per lookup</th><th>Present: lookups/s</th><th>Present: blocks read per lookup</th></tr><tr><td>off</td><td>111,784</td><td>1.09</td><td>122,440</td><td>1.01</td></tr><tr><td>10 bits per key</td><td>5,550,711</td><td>0.01</td><td>481,423</td><td>0.25</td></tr></table></div>
 <p>With 10 bits per key a lookup of a missing key reads 0.01 blocks instead of 1.09
-and runs 48.0 times as fast.</p>
+and runs 49.7 times as fast.</p>
 
 <h2>Write amplification</h2>
 <p>400,000 random writes of 100-byte values over 150,000 keys. Write amplification is the bytes written to disk
 (log, flushes and compactions) for each byte the caller wrote.</p>
 <svg viewBox="0 0 980 188" role="img" aria-label="write amplification"><text x="182" y="21" text-anchor="end">L0 4 · L1 2 MB · x2</text><rect x="190" y="7" width="598.8" height="20" rx="2"/><text x="794.8" y="21">6.6</text><text x="182" y="51" text-anchor="end">L0 4 · L1 2 MB · x4</text><rect x="190" y="37" width="563.3" height="20" rx="2"/><text x="759.3" y="51">6.2</text><text x="182" y="81" text-anchor="end">L0 4 · L1 2 MB · x10</text><rect x="190" y="67" width="596.3" height="20" rx="2"/><text x="792.3" y="81">6.6</text><text x="182" y="111" text-anchor="end">L0 4 · L1 8 MB · x10</text><rect x="190" y="97" width="465.4" height="20" rx="2"/><text x="661.4" y="111">5.1</text><text x="182" y="141" text-anchor="end">L0 2 · L1 2 MB · x10</text><rect x="190" y="127" width="700.0" height="20" rx="2"/><text x="896.0" y="141">7.7</text><text x="182" y="171" text-anchor="end">L0 8 · L1 2 MB · x10</text><rect x="190" y="157" width="451.1" height="20" rx="2"/><text x="647.1" y="171">5.0</text></svg>
-<div class="scroll"><table><tr><th>Setting</th><th>Write amplification</th><th>Writes/s</th><th>Compactions</th><th>Tables at the end</th><th>On level 0</th></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x2</td><td>6.6x</td><td>214,407</td><td>64</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x4</td><td>6.2x</td><td>222,819</td><td>46</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x10</td><td>6.6x</td><td>212,145</td><td>36</td><td>12</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 8 MB / growth x10</td><td>5.1x</td><td>253,061</td><td>23</td><td>15</td><td>3</td></tr><tr><td>L0 trigger 2 / level 1 2 MB / growth x10</td><td>7.7x</td><td>188,244</td><td>49</td><td>11</td><td>1</td></tr><tr><td>L0 trigger 8 / level 1 2 MB / growth x10</td><td>5.0x</td><td>255,602</td><td>23</td><td>13</td><td>3</td></tr></table></div>
+<div class="scroll"><table><tr><th>Setting</th><th>Write amplification</th><th>Writes/s</th><th>Compactions</th><th>Tables at the end</th><th>On level 0</th></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x2</td><td>6.6x</td><td>211,977</td><td>64</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x4</td><td>6.2x</td><td>221,275</td><td>46</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x10</td><td>6.6x</td><td>212,539</td><td>36</td><td>12</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 8 MB / growth x10</td><td>5.1x</td><td>249,498</td><td>23</td><td>15</td><td>3</td></tr><tr><td>L0 trigger 2 / level 1 2 MB / growth x10</td><td>7.7x</td><td>188,037</td><td>49</td><td>11</td><td>1</td></tr><tr><td>L0 trigger 8 / level 1 2 MB / growth x10</td><td>5.0x</td><td>225,412</td><td>23</td><td>13</td><td>3</td></tr></table></div>
 <p>The setting that matters most here is how early level 0 is compacted: a trigger of 2 gives
 7.7x, 4 gives 6.6x and 8 gives 5.0x, because every compaction rewrites the next level's overlapping
 tables. A larger level 1 helps too (6.6x with 2 MB, 5.1x with 8 MB). The growth factor has no clear effect at
-this data size (about 18 MB, two or three levels in use): 6.6x, 6.2x and 6.6x for 2, 4 and 10.
-The price of fewer compactions is more tables to search, which the bloom filters make cheap.</p>
+this data size (about 18 MB, two or three levels in use): 6.6x, 6.2x and 6.6x for 2, 4 and 10.</p>
 
 <h2>Other measurements</h2>
-<div class="scroll"><table><tr><th>Measurement</th><th>Result</th></tr><tr><td>Writes per second, log not synced</td><td>465,105</td></tr><tr><td>Writes per second, every write synced to disk</td><td>273</td></tr><tr><td>Sequential writes, 300,000 keys: writes/s (write amplification)</td><td>311,176 (4.0x)</td></tr><tr><td>Random writes, 300,000 keys: writes/s (write amplification)</td><td>227,900 (6.3x)</td></tr><tr><td>Full scan, entries per second (sequential / random store)</td><td>3,591,185 / 3,378,024</td></tr><tr><td>Random write latency: median / 99th / 99.9th percentile</td><td>1.8 / 3.5 / 6.8 µs</td></tr><tr><td>Slowest single write (a flush and compactions ran inside it)</td><td>87 ms</td></tr><tr><td>Random read latency, median</td><td>7.9 µs</td></tr><tr><td>Random read latency, 99th percentile</td><td>15.7 µs</td></tr><tr><td>Random read latency, 99.9th percentile</td><td>16.2 µs</td></tr></table></div>
+<div class="scroll"><table><tr><th>Measurement</th><th>Result</th></tr><tr><td>Writes per second, log not synced</td><td>244,073</td></tr><tr><td>Writes per second, every write synced to disk</td><td>300</td></tr><tr><td>Sequential writes, 300,000 keys: writes/s (write amplification)</td><td>299,601 (4.0x)</td></tr><tr><td>Random writes, 300,000 keys: writes/s (write amplification)</td><td>224,028 (6.3x)</td></tr><tr><td>Full scan, entries per second (sequential / random store)</td><td>3,577,675 / 3,377,446</td></tr><tr><td>Random write latency: median / 99th / 99.9th percentile</td><td>1.8 / 3.8 / 8.8 µs</td></tr><tr><td>Slowest single write (a flush and compactions ran inside it)</td><td>88 ms</td></tr><tr><td>Random read latency, median</td><td>7.9 µs</td></tr><tr><td>Random read latency, 99th percentile</td><td>15.8 µs</td></tr><tr><td>Random read latency, 99.9th percentile</td><td>21.0 µs</td></tr></table></div>
 <p class="note">Measured on one laptop (Apple M5, macOS, internal SSD) with the store in a temporary directory. The
 operating system caches files, so reads are faster than a cold disk would allow. On macOS the standard library
 syncs with <code>F_FULLFSYNC</code>, which waits for the disk itself and is slower than <code>fsync</code> on Linux.

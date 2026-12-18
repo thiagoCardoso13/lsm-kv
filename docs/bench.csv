@@ -1,57 +1,57 @@
 experiment,setting,metric,value
-bloom,off,absent keys: lookups per second,116122.293
+bloom,off,absent keys: lookups per second,111784.140
 bloom,off,absent keys: blocks read per lookup,1.087
-bloom,off,present keys: lookups per second,127956.154
+bloom,off,present keys: lookups per second,122440.309
 bloom,off,present keys: blocks read per lookup,1.011
 bloom,off,tables,14.000
-bloom,10 bits per key,absent keys: lookups per second,5578658.018
+bloom,10 bits per key,absent keys: lookups per second,5550711.326
 bloom,10 bits per key,absent keys: blocks read per lookup,0.009
-bloom,10 bits per key,present keys: lookups per second,480429.505
+bloom,10 bits per key,present keys: lookups per second,481422.605
 bloom,10 bits per key,present keys: blocks read per lookup,0.254
 bloom,10 bits per key,tables,14.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x2,write amplification,6.595
-amplification,L0 trigger 4 / level 1 2 MB / growth x2,writes per second,214407.271
+amplification,L0 trigger 4 / level 1 2 MB / growth x2,writes per second,211976.804
 amplification,L0 trigger 4 / level 1 2 MB / growth x2,compactions,64.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x2,tables at the end,17.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x2,tables on level 0 at the end,3.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x4,write amplification,6.204
-amplification,L0 trigger 4 / level 1 2 MB / growth x4,writes per second,222819.337
+amplification,L0 trigger 4 / level 1 2 MB / growth x4,writes per second,221275.455
 amplification,L0 trigger 4 / level 1 2 MB / growth x4,compactions,46.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x4,tables at the end,17.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x4,tables on level 0 at the end,3.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x10,write amplification,6.568
-amplification,L0 trigger 4 / level 1 2 MB / growth x10,writes per second,212145.273
+amplification,L0 trigger 4 / level 1 2 MB / growth x10,writes per second,212538.543
 amplification,L0 trigger 4 / level 1 2 MB / growth x10,compactions,36.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x10,tables at the end,12.000
 amplification,L0 trigger 4 / level 1 2 MB / growth x10,tables on level 0 at the end,3.000
 amplification,L0 trigger 4 / level 1 8 MB / growth x10,write amplification,5.126
-amplification,L0 trigger 4 / level 1 8 MB / growth x10,writes per second,253061.417
+amplification,L0 trigger 4 / level 1 8 MB / growth x10,writes per second,249497.697
 amplification,L0 trigger 4 / level 1 8 MB / growth x10,compactions,23.000
 amplification,L0 trigger 4 / level 1 8 MB / growth x10,tables at the end,15.000
 amplification,L0 trigger 4 / level 1 8 MB / growth x10,tables on level 0 at the end,3.000
 amplification,L0 trigger 2 / level 1 2 MB / growth x10,write amplification,7.710
-amplification,L0 trigger 2 / level 1 2 MB / growth x10,writes per second,188243.809
+amplification,L0 trigger 2 / level 1 2 MB / growth x10,writes per second,188037.254
 amplification,L0 trigger 2 / level 1 2 MB / growth x10,compactions,49.000
 amplification,L0 trigger 2 / level 1 2 MB / growth x10,tables at the end,11.000
 amplification,L0 trigger 2 / level 1 2 MB / growth x10,tables on level 0 at the end,1.000
 amplification,L0 trigger 8 / level 1 2 MB / growth x10,write amplification,4.968
-amplification,L0 trigger 8 / level 1 2 MB / growth x10,writes per second,255602.174
+amplification,L0 trigger 8 / level 1 2 MB / growth x10,writes per second,225412.164
 amplification,L0 trigger 8 / level 1 2 MB / growth x10,compactions,23.000
 amplification,L0 trigger 8 / level 1 2 MB / growth x10,tables at the end,13.000
 amplification,L0 trigger 8 / level 1 2 MB / growth x10,tables on level 0 at the end,3.000
-durability,log not synced,writes per second,465105.463
-durability,every write synced,writes per second,272.504
-writes,sequential keys,writes per second,311175.613
+durability,log not synced,writes per second,244073.094
+durability,every write synced,writes per second,299.758
+writes,sequential keys,writes per second,299601.243
 writes,sequential keys,write amplification,3.970
-scan,sequential keys,entries per second,3591185.435
-writes,random keys,writes per second,227899.869
+scan,sequential keys,entries per second,3577675.278
+writes,random keys,writes per second,224027.775
 writes,random keys,write amplification,6.291
-scan,random keys,entries per second,3378023.515
-latency,random writes,median microseconds,1.792
-latency,random writes,99th percentile microseconds,3.541
-latency,random writes,99.9th percentile microseconds,6.750
-latency,random writes,slowest microseconds,87409.833
-latency,random reads,median microseconds,7.875
-latency,random reads,99th percentile microseconds,15.666
-latency,random reads,99.9th percentile microseconds,16.250
+scan,random keys,entries per second,3377445.984
+latency,random writes,median microseconds,1.833
+latency,random writes,99th percentile microseconds,3.833
+latency,random writes,99.9th percentile microseconds,8.792
+latency,random writes,slowest microseconds,87997.209
+latency,random reads,median microseconds,7.917
+latency,random reads,99th percentile microseconds,15.792
+latency,random reads,99.9th percentile microseconds,21.042
 latency,random reads,levels in use,3.000
