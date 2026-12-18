@@ -1,4 +1,5 @@
-//! A small shell over the store: `lsm <directory>`. Reads commands from standard input.
+//! A small shell over the store: `lsm [--echo] <directory>`. Reads commands from standard input.
+//! `--echo` prints each command after a prompt, which makes a piped session read like a transcript.
 
 use lsm_kv::{Db, Options};
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -63,13 +64,13 @@ fn command(db: &mut Db, line: &str) -> Result<bool, lsm_kv::Error> {
             let mut n = 0;
             for row in rows {
                 let (k, v) = row?;
-                if n < 20 {
+                if n < 8 {
                     println!("{} = {}", show(&k), show(&v));
                 }
                 n += 1;
             }
-            if n > 20 {
-                println!("... {} more", n - 20);
+            if n > 8 {
+                println!("... {} more", n - 8);
             }
             println!("({n} keys)");
         }
@@ -82,7 +83,7 @@ fn command(db: &mut Db, line: &str) -> Result<bool, lsm_kv::Error> {
                 x ^= x << 17;
                 db.put(
                     format!("user:{:07}", x % (n * 2)),
-                    format!("record {i} {}", "x".repeat(60)),
+                    format!("record {i} {}", "x".repeat(24)),
                 )?;
             }
             println!("wrote {n} random keys");
@@ -107,8 +108,14 @@ fn command(db: &mut Db, line: &str) -> Result<bool, lsm_kv::Error> {
 }
 
 fn main() {
-    let Some(dir) = std::env::args().nth(1) else {
-        eprintln!("usage: lsm <directory>");
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let echo = args
+        .iter()
+        .position(|a| a == "--echo")
+        .map(|i| args.remove(i))
+        .is_some();
+    let Some(dir) = args.first().cloned() else {
+        eprintln!("usage: lsm [--echo] <directory>");
         std::process::exit(2);
     };
     let opts = Options {
@@ -132,6 +139,9 @@ fn main() {
             let _ = io::stdout().flush();
         }
         let Some(Ok(line)) = lines.next() else { break };
+        if echo {
+            println!("lsm> {line}");
+        }
         match command(&mut db, line.trim()) {
             Ok(true) => {}
             Ok(false) => break,

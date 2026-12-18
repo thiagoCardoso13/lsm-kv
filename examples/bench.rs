@@ -48,9 +48,9 @@ fn bloom() {
         let mut opts = base();
         opts.bloom_bits_per_key = bits;
         let mut db = Db::open(dir.path(), opts).unwrap();
-        let mut rng = Rng(7);
-        for _ in 0..N {
-            db.put(key(rng.next() % (N * 4) * 2), value()).unwrap(); // even numbers only
+        // Every even number below 2N, in scrambled order: present keys are even, absent ones odd.
+        for i in 0..N {
+            db.put(key((i * 2_654_435_761 % N) * 2), value()).unwrap();
         }
         db.flush().unwrap();
         let label = if bits == 0 { "off" } else { "10 bits per key" };
@@ -98,11 +98,19 @@ fn bloom() {
 /// How much is written to disk for each byte the caller writes, for several settings.
 fn amplification() {
     const WRITES: u64 = 400_000;
-    for (l0, mult) in [(2usize, 4u64), (4, 4), (4, 10), (8, 10), (4, 20)] {
+    for (l0, base_mb, mult) in [
+        (4usize, 2u64, 2u64),
+        (4, 2, 4),
+        (4, 2, 10),
+        (4, 8, 10),
+        (2, 2, 10),
+        (8, 2, 10),
+    ] {
         let dir = TestDir::new("bench-wa");
         let mut opts = base();
         opts.l0_trigger = l0;
         opts.level_multiplier = mult;
+        opts.level_base_bytes = base_mb << 20;
         let mut db = Db::open(dir.path(), opts).unwrap();
         let mut rng = Rng(5);
         let t = Instant::now();
@@ -111,7 +119,7 @@ fn amplification() {
         }
         let secs = t.elapsed().as_secs_f64();
         let s = db.stats();
-        let setting = format!("L0 trigger {l0}, growth x{mult}");
+        let setting = format!("L0 trigger {l0} / level 1 {base_mb} MB / growth x{mult}");
         row(
             "amplification",
             &setting,
@@ -210,9 +218,34 @@ fn latency() {
     let dir = TestDir::new("bench-lat");
     let mut db = Db::open(dir.path(), base()).unwrap();
     let mut rng = Rng(3);
+    let mut writes = Vec::new();
     for _ in 0..N {
-        db.put(key(rng.next() % 200_000), value()).unwrap();
+        let k = key(rng.next() % 200_000);
+        let t = Instant::now();
+        db.put(k, value()).unwrap();
+        writes.push(t.elapsed().as_nanos() as f64 / 1000.0);
     }
+    writes.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let wpct = |p: f64| writes[((writes.len() - 1) as f64 * p) as usize];
+    row("latency", "random writes", "median microseconds", wpct(0.5));
+    row(
+        "latency",
+        "random writes",
+        "99th percentile microseconds",
+        wpct(0.99),
+    );
+    row(
+        "latency",
+        "random writes",
+        "99.9th percentile microseconds",
+        wpct(0.999),
+    );
+    row(
+        "latency",
+        "random writes",
+        "slowest microseconds",
+        *writes.last().unwrap(),
+    );
     let mut times = Vec::new();
     for _ in 0..50_000 {
         let k = key(rng.next() % 200_000);

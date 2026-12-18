@@ -9,7 +9,7 @@ lint:
 
 # Captures what the crash and corruption tests print, for the report.
 evidence:
-	cargo test --release --test crash --test corruption -- --nocapture --test-threads=1 > docs/evidence.txt
+	cargo test --release -- --nocapture --test-threads=1 > docs/evidence.txt
 
 # A campaign on seeds that were not used while the code was written.
 campaign:

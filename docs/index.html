@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lsm-kv: test and benchmark report</title>
+<style>
+:root { color-scheme: light dark; --fg:#1b1f24; --bg:#fff; --mute:#66707a; --line:#d8dde3; --a:#1f6feb; --b:#d9480f; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --bg:#0d1117; --mute:#8b949e; --line:#30363d; --a:#58a6ff; --b:#ff8c42; } }
+body { font: 16px/1.55 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 820px; margin: 0 auto; padding: 24px; }
+a { color: var(--a); } h1 { line-height: 1.2; } h2 { margin-top: 2em; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+td { font-variant-numeric: tabular-nums; }
+.fail { color: var(--b); }
+svg { width: 100%; height: auto; } svg text { fill: var(--mute); font-size: 13px; } svg rect { fill: var(--a); }
+.note { color: var(--mute); font-size: 14px; }
+.flow { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: color-mix(in srgb, var(--line) 35%, transparent); padding: 12px 14px; border-radius: 6px; overflow-x: auto; white-space: pre; }
+</style></head><body>
+<h1>lsm-kv: a key-value store built on a log-structured merge tree</h1>
+<p>Rust, standard library only. Writes go to a log and to memory, then to sorted files that are merged
+level by level. A study project: it is not a database to trust with data.
+<a href="https://github.com/thiagoCardoso13/lsm-kv">Source code</a></p>
+
+<div class="flow">put/delete ─► write-ahead log (checksummed, one record per batch)
+              └─► memtable (sorted, in memory)
+                    │ full
+                    ▼
+               level 0: new sorted tables (may overlap)
+                    │ 4 tables
+                    ▼
+               level 1, 2, ...: tables that do not overlap, each level 10x larger
+get ─► memtable ─► level 0, newest first ─► one table per deeper level (bloom filter first)</div>
+
+<h2>How it is tested</h2>
+<p>35 tests, run on Linux and macOS in CI. Four kinds matter most.</p>
+<ul>
+<li><b>Random workloads against a plain map.</b> 5,000 seeded runs of 400 operations
+(seeds starting at 1,000,000, not used while writing the code): puts, deletes, atomic batches, flushes,
+compactions, reopens and crashes, checked against a <code>BTreeMap</code> with
+308,799 full comparisons. <b>0 runs disagreed.</b>
+It crashed the store 119,194 times and reopened it 79,736 times.</li>
+<li><b>A crash at every failpoint.</b> 632 crashes of a fixed workload, one per failpoint hit, over
+9 distinct points in the log, flush, manifest and compaction code, with the log append torn at four
+different places. After each one the store must hold exactly the state before the interrupted write or exactly the
+state after it, and keep working.</li>
+<li><b>A flipped byte at every position</b> of every table and of the manifest: 2,993 flips,
+2,993 refused with a checksum error, none returned wrong data.</li>
+<li><b>Deliberately broken code.</b> 9 plausible mistakes were put into the engine one at a time;
+the tests caught 9 of them.</li>
+</ul>
+<div class="scroll"><table><tr><th>Mistake put into the code</th><th>Caught</th><th>By</th></tr><tr><td>tombstones dropped even when an older version may exist deeper</td><td>yes</td><td>model</td></tr><tr><td>compaction lets the older table win a duplicate key</td><td>yes</td><td>basic crash model</td></tr><tr><td>level 0 searched oldest table first</td><td>yes</td><td>basic corruption model</td></tr><tr><td>old log deleted before the manifest names the new table</td><td>yes</td><td>crash model</td></tr><tr><td>log is not replayed on open</td><td>yes</td><td>basic crash model</td></tr><tr><td>data block checksum is not checked</td><td>yes</td><td>unit corruption</td></tr><tr><td>bloom filter sets fewer bits than it tests</td><td>yes</td><td>unit basic corruption model</td></tr><tr><td>log record accepted without its checksum matching</td><td>yes</td><td>unit</td></tr><tr><td>batch applied one operation per log record</td><td>yes</td><td>crash model</td></tr></table></div>
+<p class="note">The first run of this check missed one: deleting the old log just before the manifest names the new
+table. No failpoint sat between writing the new manifest and renaming it, so no test could crash there. The
+failpoint <code>manifest_tmp_written</code> was added and the mutation is now caught.</p>
+
+<h2>What a bloom filter buys</h2>
+<p>200,000 keys written in scrambled order, then 100,000 lookups of keys that are not there and of keys that are.</p>
+<div class="scroll"><table><tr><th>Bloom filter</th><th>Absent: lookups/s</th><th>Absent: blocks read per lookup</th><th>Present: lookups/s</th><th>Present: blocks read per lookup</th></tr><tr><td>off</td><td>116,122</td><td>1.09</td><td>127,956</td><td>1.01</td></tr><tr><td>10 bits per key</td><td>5,578,658</td><td>0.01</td><td>480,430</td><td>0.25</td></tr></table></div>
+<p>With 10 bits per key a lookup of a missing key reads 0.01 blocks instead of 1.09
+and runs 48.0 times as fast.</p>
+
+<h2>Write amplification</h2>
+<p>400,000 random writes of 100-byte values over 150,000 keys. Write amplification is the bytes written to disk
+(log, flushes and compactions) for each byte the caller wrote.</p>
+<svg viewBox="0 0 980 188" role="img" aria-label="write amplification"><text x="182" y="21" text-anchor="end">L0 4 · L1 2 MB · x2</text><rect x="190" y="7" width="598.8" height="20" rx="2"/><text x="794.8" y="21">6.6</text><text x="182" y="51" text-anchor="end">L0 4 · L1 2 MB · x4</text><rect x="190" y="37" width="563.3" height="20" rx="2"/><text x="759.3" y="51">6.2</text><text x="182" y="81" text-anchor="end">L0 4 · L1 2 MB · x10</text><rect x="190" y="67" width="596.3" height="20" rx="2"/><text x="792.3" y="81">6.6</text><text x="182" y="111" text-anchor="end">L0 4 · L1 8 MB · x10</text><rect x="190" y="97" width="465.4" height="20" rx="2"/><text x="661.4" y="111">5.1</text><text x="182" y="141" text-anchor="end">L0 2 · L1 2 MB · x10</text><rect x="190" y="127" width="700.0" height="20" rx="2"/><text x="896.0" y="141">7.7</text><text x="182" y="171" text-anchor="end">L0 8 · L1 2 MB · x10</text><rect x="190" y="157" width="451.1" height="20" rx="2"/><text x="647.1" y="171">5.0</text></svg>
+<div class="scroll"><table><tr><th>Setting</th><th>Write amplification</th><th>Writes/s</th><th>Compactions</th><th>Tables at the end</th><th>On level 0</th></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x2</td><td>6.6x</td><td>214,407</td><td>64</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x4</td><td>6.2x</td><td>222,819</td><td>46</td><td>17</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 2 MB / growth x10</td><td>6.6x</td><td>212,145</td><td>36</td><td>12</td><td>3</td></tr><tr><td>L0 trigger 4 / level 1 8 MB / growth x10</td><td>5.1x</td><td>253,061</td><td>23</td><td>15</td><td>3</td></tr><tr><td>L0 trigger 2 / level 1 2 MB / growth x10</td><td>7.7x</td><td>188,244</td><td>49</td><td>11</td><td>1</td></tr><tr><td>L0 trigger 8 / level 1 2 MB / growth x10</td><td>5.0x</td><td>255,602</td><td>23</td><td>13</td><td>3</td></tr></table></div>
+<p>The setting that matters most here is how early level 0 is compacted: a trigger of 2 gives
+7.7x, 4 gives 6.6x and 8 gives 5.0x, because every compaction rewrites the next level's overlapping
+tables. A larger level 1 helps too (6.6x with 2 MB, 5.1x with 8 MB). The growth factor has no clear effect at
+this data size (about 18 MB, two or three levels in use): 6.6x, 6.2x and 6.6x for 2, 4 and 10.
+The price of fewer compactions is more tables to search, which the bloom filters make cheap.</p>
+
+<h2>Other measurements</h2>
+<div class="scroll"><table><tr><th>Measurement</th><th>Result</th></tr><tr><td>Writes per second, log not synced</td><td>465,105</td></tr><tr><td>Writes per second, every write synced to disk</td><td>273</td></tr><tr><td>Sequential writes, 300,000 keys: writes/s (write amplification)</td><td>311,176 (4.0x)</td></tr><tr><td>Random writes, 300,000 keys: writes/s (write amplification)</td><td>227,900 (6.3x)</td></tr><tr><td>Full scan, entries per second (sequential / random store)</td><td>3,591,185 / 3,378,024</td></tr><tr><td>Random write latency: median / 99th / 99.9th percentile</td><td>1.8 / 3.5 / 6.8 µs</td></tr><tr><td>Slowest single write (a flush and compactions ran inside it)</td><td>87 ms</td></tr><tr><td>Random read latency, median</td><td>7.9 µs</td></tr><tr><td>Random read latency, 99th percentile</td><td>15.7 µs</td></tr><tr><td>Random read latency, 99.9th percentile</td><td>16.2 µs</td></tr></table></div>
+<p class="note">Measured on one laptop (Apple M5, macOS, internal SSD) with the store in a temporary directory. The
+operating system caches files, so reads are faster than a cold disk would allow. On macOS the standard library
+syncs with <code>F_FULLFSYNC</code>, which waits for the disk itself and is slower than <code>fsync</code> on Linux.
+Compare numbers inside one table, not with other databases.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>One process, one writer, no locking between processes and no background threads: flushes and compactions run
+inside the write that triggers them, so that one write is slow (the slowest took tens of milliseconds).</li>
+<li>Crashes are simulated by failing at named points. Power loss, which can drop data the operating system had
+not yet written, is not simulated; durability on real hardware rests on the sync calls being in the right places.</li>
+<li>The recovery rule for the log is "stop at the first bad record", so damage in the middle of the log also loses
+what follows it. It never invents data.</li>
+<li>No compression, no prefix compression of keys, no block cache, no snapshots across reopen, Unix only.</li>
+<li>Reads and the tests were written by the same person, so they share assumptions.</li>
+</ul>
+</body></html>

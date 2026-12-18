@@ -104,8 +104,14 @@ def main():
         ]
         for s in wa
     ]
-    best = min(wa, key=lambda s: val("amplification", s, "write amplification"))
-    worst = max(wa, key=lambda s: val("amplification", s, "write amplification"))
+    w = lambda s: val("amplification", s, "write amplification")
+    a2 = w("L0 trigger 2 / level 1 2 MB / growth x10")
+    a4 = w("L0 trigger 4 / level 1 2 MB / growth x10")
+    a8 = w("L0 trigger 8 / level 1 2 MB / growth x10")
+    b2, b8 = a4, w("L0 trigger 4 / level 1 8 MB / growth x10")
+    g2 = w("L0 trigger 4 / level 1 2 MB / growth x2")
+    g4 = w("L0 trigger 4 / level 1 2 MB / growth x4")
+    g10 = a4
     sync_off = val("durability", "log not synced", "writes per second")
     sync_on = val("durability", "every write synced", "writes per second")
     off_absent = val("bloom", "off", "absent keys: blocks read per lookup")
@@ -113,8 +119,10 @@ def main():
     off_rate = val("bloom", "off", "absent keys: lookups per second")
     on_rate = val("bloom", "10 bits per key", "absent keys: lookups per second")
 
+    harmless = f", {n(ev['harmless'])} harmless (the byte did not matter)" if ev["harmless"] else ""
     mut_rows = [[html.escape(m["mutation"]), "yes" if m["caught"] == "yes" else '<b class="fail">no</b>', html.escape(m["caught_by"])] for m in muts]
     lat = lambda m: val("latency", "random reads", m)
+    wlat = lambda m: val("latency", "random writes", m)
 
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -160,8 +168,8 @@ It crashed the store {int(camp["crashes"]):,} times and reopened it {int(camp["r
 {ev["points"]} distinct points in the log, flush, manifest and compaction code, with the log append torn at four
 different places. After each one the store must hold exactly the state before the interrupted write or exactly the
 state after it, and keep working.</li>
-<li><b>A flipped byte at every position</b> of every table and of the manifest: {n(ev["flips"])} flips, {n(ev["refused"])}
-refused with a checksum error, {n(ev["harmless"])} harmless (for example a trailing newline), none returned wrong data.</li>
+<li><b>A flipped byte at every position</b> of every table and of the manifest: {n(ev["flips"])} flips,
+{n(ev["refused"])} refused with a checksum error{harmless}, none returned wrong data.</li>
 <li><b>Deliberately broken code.</b> {len(muts)} plausible mistakes were put into the engine one at a time;
 the tests caught {caught} of them.</li>
 </ul>
@@ -171,7 +179,7 @@ table. No failpoint sat between writing the new manifest and renaming it, so no 
 failpoint <code>manifest_tmp_written</code> was added and the mutation is now caught.</p>
 
 <h2>What a bloom filter buys</h2>
-<p>200,000 random keys, then 100,000 lookups of keys that are not there and of keys that are.</p>
+<p>200,000 keys written in scrambled order, then 100,000 lookups of keys that are not there and of keys that are.</p>
 {table(["Bloom filter", "Absent: lookups/s", "Absent: blocks read per lookup", "Present: lookups/s", "Present: blocks read per lookup"], bloom_rows)}
 <p>With 10 bits per key a lookup of a missing key reads {on_absent:.2f} blocks instead of {off_absent:.2f}
 and runs {on_rate / off_rate:.1f} times as fast.</p>
@@ -179,11 +187,12 @@ and runs {on_rate / off_rate:.1f} times as fast.</p>
 <h2>Write amplification</h2>
 <p>400,000 random writes of 100-byte values over 150,000 keys. Write amplification is the bytes written to disk
 (log, flushes and compactions) for each byte the caller wrote.</p>
-{bars([(s, val("amplification", s, "write amplification")) for s in wa], "write amplification", 1)}
+{bars([(s.replace("L0 trigger ", "L0 ").replace(" / level 1 ", " · L1 ").replace(" / growth ", " · "), val("amplification", s, "write amplification")) for s in wa], "write amplification", 1)}
 {table(["Setting", "Write amplification", "Writes/s", "Compactions", "Tables at the end", "On level 0"], amp_rows)}
-<p>The spread is {val("amplification", worst, "write amplification"):.1f}x ({worst}) to
-{val("amplification", best, "write amplification"):.1f}x ({best}). A bigger growth factor writes less but leaves more
-overlap to search; a larger level 0 trigger delays compaction and lets more tables pile up.</p>
+<p>The setting that matters most here is how early level 0 is compacted: a trigger of 2 gives
+{a2:.1f}x, 4 gives {a4:.1f}x and 8 gives {a8:.1f}x, because every compaction rewrites the next level's overlapping
+tables. A larger level 1 helps too ({b2:.1f}x with 2 MB, {b8:.1f}x with 8 MB). The growth factor has no clear effect at
+this data size (about 18 MB, two or three levels in use): {g2:.1f}x, {g4:.1f}x and {g10:.1f}x for 2, 4 and 10.</p>
 
 <h2>Other measurements</h2>
 {table(["Measurement", "Result"], [
@@ -192,6 +201,8 @@ overlap to search; a larger level 0 trigger delays compaction and lets more tabl
     ["Sequential writes, 300,000 keys: writes/s (write amplification)", f'{n(val("writes", "sequential keys", "writes per second"))} ({val("writes", "sequential keys", "write amplification"):.1f}x)'],
     ["Random writes, 300,000 keys: writes/s (write amplification)", f'{n(val("writes", "random keys", "writes per second"))} ({val("writes", "random keys", "write amplification"):.1f}x)'],
     ["Full scan, entries per second (sequential / random store)", f'{n(val("scan", "sequential keys", "entries per second"))} / {n(val("scan", "random keys", "entries per second"))}'],
+    ["Random write latency: median / 99th / 99.9th percentile", f'{wlat("median microseconds"):.1f} / {wlat("99th percentile microseconds"):.1f} / {wlat("99.9th percentile microseconds"):.1f} µs'],
+    ["Slowest single write (a flush and compactions ran inside it)", f'{wlat("slowest microseconds") / 1000:.0f} ms'],
     ["Random read latency, median", f'{lat("median microseconds"):.1f} µs'],
     ["Random read latency, 99th percentile", f'{lat("99th percentile microseconds"):.1f} µs'],
     ["Random read latency, 99.9th percentile", f'{lat("99.9th percentile microseconds"):.1f} µs'],
@@ -204,7 +215,7 @@ Compare numbers inside one table, not with other databases.</p>
 <h2>Limits</h2>
 <ul>
 <li>One process, one writer, no locking between processes and no background threads: flushes and compactions run
-inside the write that triggers them, so that write is slow (the 99.9th percentile shows it).</li>
+inside the write that triggers them, so that one write is slow (the slowest took tens of milliseconds).</li>
 <li>Crashes are simulated by failing at named points. Power loss, which can drop data the operating system had
 not yet written, is not simulated; durability on real hardware rests on the sync calls being in the right places.</li>
 <li>The recovery rule for the log is "stop at the first bad record", so damage in the middle of the log also loses

@@ -436,15 +436,16 @@ impl Db {
     pub fn compact_all(&mut self) -> Result<()> {
         self.finish_write(|db| {
             db.flush_inner()?;
-            for level in 0..db.levels.len() - 1 {
-                let inputs = db.levels[level].clone();
-                if inputs.is_empty() {
-                    continue;
-                }
-                let next = db.overlapping(level + 1, &inputs);
-                db.run_compaction(level, inputs, next)?;
+            let mut ordered = db.levels[0].clone();
+            ordered.sort_by_key(|t| std::cmp::Reverse(t.id));
+            for level in &db.levels[1..] {
+                ordered.extend(level.iter().cloned());
             }
-            Ok(())
+            if ordered.is_empty() {
+                return Ok(());
+            }
+            let last = db.levels.len() - 1;
+            db.run_merge(ordered, last)
         })
     }
 
@@ -564,17 +565,26 @@ impl Db {
         inputs: Vec<Arc<Table>>,
         next: Vec<Arc<Table>>,
     ) -> Result<()> {
-        let out_level = level + 1;
-        let lo = inputs
+        let mut ordered = inputs;
+        if level == 0 {
+            // Level 0 tables overlap: the newest must come first.
+            ordered.sort_by_key(|t| std::cmp::Reverse(t.id));
+        }
+        ordered.extend(next);
+        self.run_merge(ordered, level + 1)
+    }
+
+    /// Merges tables into new ones on `out_level`. `ordered` runs from the newest data to the
+    /// oldest: where a key is in several tables, the first one wins.
+    fn run_merge(&mut self, ordered: Vec<Arc<Table>>, out_level: usize) -> Result<()> {
+        let lo = ordered
             .iter()
-            .chain(&next)
             .map(|t| &t.min)
             .min()
             .cloned()
             .unwrap_or_default();
-        let hi = inputs
+        let hi = ordered
             .iter()
-            .chain(&next)
             .map(|t| &t.max)
             .max()
             .cloned()
@@ -584,16 +594,11 @@ impl Db {
             .iter()
             .all(|l| l.iter().all(|t| t.max < lo || t.min > hi));
 
-        let mut ordered = inputs.clone();
-        if level == 0 {
-            ordered.sort_by_key(|t| std::cmp::Reverse(t.id));
-        }
         let sources: Vec<Source> = ordered
             .iter()
-            .chain(&next)
             .map(|t| Box::new(t.iter_from(b"")) as Source)
             .collect();
-        let read_bytes: u64 = inputs.iter().chain(&next).map(|t| t.size).sum();
+        let read_bytes: u64 = ordered.iter().map(|t| t.size).sum();
 
         let mut outputs: Vec<Arc<Table>> = Vec::new();
         let mut written = 0u64;
@@ -634,10 +639,10 @@ impl Db {
         }
         self.fp.hit("compact_tables_written")?;
 
-        let gone = |t: &Arc<Table>| inputs.iter().chain(&next).any(|g| g.id == t.id);
         let mut levels = self.levels.clone();
-        levels[level].retain(|t| !gone(t));
-        levels[out_level].retain(|t| !gone(t));
+        for l in levels.iter_mut() {
+            l.retain(|t| !ordered.iter().any(|g| g.id == t.id));
+        }
         levels[out_level].extend(outputs);
         levels[out_level].sort_by(|a, b| a.min.cmp(&b.min));
         write_manifest(
@@ -651,7 +656,7 @@ impl Db {
         self.fp.hit("compact_manifest_written")?;
 
         self.levels = levels;
-        for t in inputs.iter().chain(&next) {
+        for t in &ordered {
             let _ = fs::remove_file(&t.path);
         }
         add(&self.counters.compactions, 1);
