@@ -1,0 +1,18 @@
+[package]
+name = "lsm-kv"
+version = "0.1.0"
+edition = "2021"
+description = "A log-structured merge-tree key-value store: write-ahead log, sorted tables, bloom filters, leveled compaction and crash tests."
+license = "MIT"
+repository = "https://github.com/thiagoCardoso13/lsm-kv"
+publish = false
+
+[lib]
+name = "lsm_kv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lsm"
+path = "src/bin/lsm.rs"
+
+[dependencies]

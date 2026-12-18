@@ -1,0 +1,10 @@
+mutation,caught,caught_by
+tombstones dropped even when an older version may exist deeper,yes,model
+compaction lets the older table win a duplicate key,yes,basic crash model
+level 0 searched oldest table first,yes,basic corruption model
+old log deleted before the manifest names the new table,yes,crash model
+log is not replayed on open,yes,basic crash model
+data block checksum is not checked,yes,unit corruption
+bloom filter sets fewer bits than it tests,yes,unit basic corruption model
+log record accepted without its checksum matching,yes,unit
+batch applied one operation per log record,yes,crash model
